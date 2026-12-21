@@ -118,19 +118,34 @@ bool Box::load(const std::string& tables_awg, const std::string& nets_dir, std::
     if (tb.size() < 8) { error = "cannot read " + tables_awg; return false; }
     uint32_t tc; std::memcpy(&tc, &tb[4], 4);
     size_t q = 8;
+    // Each failure says why (an iPhone reported only "lacks a table", its cause lost): a file cut short, or the graph's
+    // own error (wotr_snapshot_last_error, e.g. std::bad_alloc when the browser gives no more memory).
+    const auto cut = [&](size_t at) { error = "tables.awg cut short: " + std::to_string(at) + " of " + std::to_string(tb.size()) + " bytes"; return false; };
     for (uint32_t i = 0; i < tc; ++i) {
+        if (q + 4 > tb.size()) return cut(q + 4);
         uint32_t n; std::memcpy(&n, &tb[q], 4);
+        if (q + 4 + n + 32 > tb.size()) return cut(q + 4 + n + 32);
         const std::string name(reinterpret_cast<const char*>(&tb[q + 4]), n);
         const uint8_t* counts = &tb[q + 4 + n];
         uint64_t nv, ne, nb; std::memcpy(&nv, counts, 8); std::memcpy(&ne, counts + 8, 8); std::memcpy(&nb, counts + 16, 8);
+        const size_t end = q + 4 + n + 32 + 40 * nv + 8 * ne + nb;
+        if (end > tb.size()) return cut(end);
         void* h = awasm_graph_create(counts);
+        if (!h) { error = "tables.awg: table " + name + ": " + wotr_snapshot_last_error(); return false; }
         if (name == "observation") { obs = h; wotr_snapshot_prepare_observation_tables(obs); }
         else if (name == "actions_v53") { act = h; wotr_snapshot_prepare_action_tables_v53(act); }
         else if (name == "menu") menu_tables = h;
         else if (name == "hunt") hunt = h;
         q += 4 + n + 32 + 40 * nv + 8 * ne + nb;
     }
-    if (!obs || !act || !menu_tables || !hunt) { error = "tables.awg lacks a table"; return false; }
+    if (!obs || !act || !menu_tables || !hunt) {
+        error = "tables.awg lacks a table:";
+        if (!obs) error += " observation";
+        if (!act) error += " actions_v53";
+        if (!menu_tables) error += " menu";
+        if (!hunt) error += " hunt";
+        return false;
+    }
     const char* tag[2] = {"fp", "sh"};
     for (int s = 0; s < 2; ++s) {
         auto p = slurp(nets_dir + "/net_" + tag[s] + ".awn"), v = slurp(nets_dir + "/value_" + tag[s] + ".awn");
