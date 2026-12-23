@@ -186,6 +186,11 @@ std::string Bot::decide(const Value& msg) {
                 std::chrono::duration_cast<std::chrono::steady_clock::duration>(std::chrono::duration<double>(std::max(0.0, (ms - 200.0) / 1000.0)));
         }
     }
+    search_stop.reset();
+    if (search_seconds > 0) {
+        const double s = left ? std::min(search_seconds, *left / 1000.0) : search_seconds;
+        search_stop = std::chrono::steady_clock::now() + std::chrono::duration_cast<std::chrono::steady_clock::duration>(std::chrono::duration<double>(s));
+    }
     std::optional<int64_t> o; std::string how;
     try { std::tie(o, how) = decide_(dec, or_empty(msg, "view"), left); }
     catch (const std::exception& e) { how = "error"; last.note = e.what(); o.reset(); }
@@ -326,17 +331,18 @@ std::string Bot::choose(Menu& mn, const std::set<std::string>& banned, const std
         // the menu as this decision worked it out (LeagueSearcher.choose's `legal`, passed on: worked out once)
         awdec::Projection given;
         if (speed_fixes && mn.sel) given = {mn.sel, mn.meta};
-        auto pk = awdec::search(box, mn.sn, memo.side, sa.sims, sa.seat, sa.index, sa.seed, 0, given);
+        auto pk = awdec::search(box, mn.sn, memo.side, sa.sims, sa.seat, sa.index, sa.seed, 0, given, search_stop);
         if (!pk.error.empty()) throw std::runtime_error("search: " + pk.error);
         const auto mr = awgt::menu_rows(pk.menu);
         act = pk.index >= 0 && size_t(pk.index) < mr.size() ? mr[size_t(pk.index)] : "";
+        const int64_t pk_sims = pk.sims;
         awdec::release(pk);
         const double secs = std::chrono::duration<double>(std::chrono::steady_clock::now() - ts).count();
         last.search_s += secs;
         if (sa.sims >= 8 && secs > 0.05) {   // the rate: the slowest of the last three searches of this kind
             auto& rc = recent[label];
             if (rc.size() > 2) rc.erase(rc.begin(), rc.end() - 2);
-            rc.push_back(sa.sims / secs);
+            rc.push_back(double(pk_sims > 0 ? pk_sims : sa.sims) / secs);   // the simulations it ran (a stopped search: fewer)
             rates[label] = *std::min_element(rc.begin(), rc.end());
         }
     }

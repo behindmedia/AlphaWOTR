@@ -34,10 +34,12 @@ constexpr size_t OBS = 4745, ACT = 199;
 // the live numeric bridge (numeric_bridge.NumericInferenceBridge.run) and the combat service, for the provider
 struct Live {
     Box* box; int side; double eps; std::string error;
+    std::optional<std::chrono::steady_clock::time_point> stop;   // the search's deadline: asked to end once past it
 };
 
 int provide(void* user, void* ctl) {
     Live& c = *static_cast<Live*>(user);
+    if (c.stop && std::chrono::steady_clock::now() >= *c.stop) { wotr_search_controller_request_stop(ctl); c.stop.reset(); }
     WotrSearchRequest q{}; q.struct_size = sizeof(q);
     if (wotr_search_controller_request(ctl, &q)) { c.error = std::string("request: ") + wotr_snapshot_last_error(); return 1; }
     if (q.operation == awabi::OP_DIST) {
@@ -162,7 +164,7 @@ void* menu_rows(const void* menu, const std::vector<int64_t>& indices) {
 }
 
 Pick search(Box& box, const void* state, int side, int64_t sims, uint64_t seat_seed, uint32_t index, uint64_t search_seed,
-            int turn_owner, Projection given) {
+            int turn_owner, Projection given, std::optional<std::chrono::steady_clock::time_point> stop) {
     Pick pk;
     const auto t0 = std::chrono::steady_clock::now();
     // orchestrator.native_search: the policy projection of the full menu; forced -> its first row, no search
@@ -183,7 +185,7 @@ Pick search(Box& box, const void* state, int side, int64_t sims, uint64_t seat_s
     void* rng = wotr_random_create_seeded(limbs, 2);
     void* ctl = wotr_search_controller_create_own_value(state, box.obs, box.act, box.menu_tables, box.hunt, rng, &cfg, &own);
     if (!ctl) { pk.error = std::string("create: ") + wotr_snapshot_last_error(); wotr_random_destroy(rng); return pk; }
-    Live live{&box, side, cfg.opponent_policy_epsilon, ""};
+    Live live{&box, side, cfg.opponent_policy_epsilon, "", stop};
     int32_t status = -1;
     if (wotr_search_controller_set_sync_provider(ctl, provide, &live) || wotr_search_controller_advance(ctl, &status) ||
         status != awabi::STATUS_COMPLETE) {
@@ -193,6 +195,7 @@ Pick search(Box& box, const void* state, int side, int64_t sims, uint64_t seat_s
     WotrSearchRoot rv{}; rv.struct_size = sizeof(rv);
     wotr_search_controller_root(ctl, &rv);
     const size_t k = rv.children;
+    pk.sims = int64_t(rv.simulations_run);
     awselect::Stats st;
     st.k = k;
     for (size_t i = 0; i < k; ++i) {

@@ -80,6 +80,7 @@ WOTR_API int wotr_search_controller_root(const void* ctl, WotrSearchRoot* out);
 WOTR_API void* wotr_search_controller_root_menu(const void* ctl);
 WOTR_API void* wotr_search_controller_rng(const void* ctl);
 WOTR_API void* wotr_search_controller_request_payload(const void* ctl);
+WOTR_API int wotr_search_controller_request_stop(void* ctl);   // ends after the simulation under way
 WOTR_API int wotr_search_controller_submit_payload(void* ctl, uint64_t request_id, const void* reply);
 // wasm patch 0004 (single-thread controller)
 WOTR_API int wotr_search_controller_set_sync_provider(void* ctl, int (*provider)(void*, void*), void* user);

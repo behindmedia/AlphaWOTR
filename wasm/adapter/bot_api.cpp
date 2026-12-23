@@ -4,6 +4,7 @@
 //       {"dir": the folder holding adapter.json, prototypes.awg, tables.awg and the nets (net_fp.awn, ...),
 //        "sims": the simulations of a full decision (300), "max_seconds": a cap per decision (none),
 //        "certain_seconds": the certain line's time cap (1; 0 none: their counts and 15 s only),
+//        "search_seconds": the time a decision's searches may take before they answer their best move so far (45; 0 none),
 //        "report": stderr lines, each default answer and each game's answers by how (true)}
 //   aw_message(handle, line) -> the reply line ('' none; valid until the next call)
 //   aw_destroy(handle)
@@ -32,6 +33,7 @@ struct Instance {
     int64_t sims = 300;
     std::optional<double> max_seconds;
     double certain_seconds = 1.0;
+    double search_seconds = 45.0;   // the app drops a worker silent for 120 s (wotr #2318)
     bool report = true;
     std::string out;
     std::map<std::string, double> rates;
@@ -43,7 +45,7 @@ struct Instance {
         adapter = std::make_unique<awad::Adapter>(*model, tables, p);
         adapter->obs_tables = box.obs;
         bot = std::make_unique<awbot::Bot>(*model, *adapter, tables, box);
-        bot->sims = sims; bot->max_seconds = max_seconds; bot->rates = rates; bot->certain_seconds = certain_seconds;
+        bot->sims = sims; bot->max_seconds = max_seconds; bot->rates = rates; bot->certain_seconds = certain_seconds; bot->search_seconds = search_seconds;
         bot->report = report;   // stderr: each default answer and each game's answers by how
     }
 };
@@ -70,6 +72,8 @@ void* aw_create(const char* config_json) {
         if (const auto* rp = cfg.get("report"); rp && !rp->is_null()) in->report = rp->truthy();
         if (const auto* cs = cfg.get("certain_seconds"); cs && !cs->is_null())
             in->certain_seconds = cs->kind == awjson::Value::Real ? cs->d : double(cs->as_int());
+        if (const auto* ss = cfg.get("search_seconds"); ss && !ss->is_null())
+            in->search_seconds = ss->kind == awjson::Value::Real ? ss->d : double(ss->as_int());
         in->fresh();
         return in.release();
     } catch (const std::exception& e) { last_error = e.what(); return nullptr; }

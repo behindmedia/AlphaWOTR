@@ -3,7 +3,9 @@
 // nets and combat kernel, the root's pick (build_visit_info + select_root_action + THE SAME BUT BETTER); and the net's
 // own choice among a menu (ai._greedy_prior_action, decision=True).
 #pragma once
+#include <chrono>
 #include <cstdint>
+#include <optional>
 #include <string>
 #include <vector>
 #include "awnet.h"
@@ -19,7 +21,7 @@ struct Box {
 
 // the search's pick: a row of `menu` (owned: wotr_snapshot_destroy, unless `borrowed`), or a forced row; error when
 // it failed
-struct Pick { void* menu = nullptr; int64_t index = -1; bool forced = false, borrowed = false; std::string error; double seconds = 0; };
+struct Pick { void* menu = nullptr; int64_t index = -1; bool forced = false, borrowed = false; std::string error; double seconds = 0; int64_t sims = 0; };   // sims: the simulations it ran
 
 // The policy projection of the state's legal menu (project_ai_actions over get_legal_actions) when the caller has it
 // already: `sel` the projected rows (wotr_snapshot_project_policy's result), `meta` its metadata (forced_reason, ...).
@@ -27,11 +29,13 @@ struct Pick { void* menu = nullptr; int64_t index = -1; bool forced = false, bor
 // 2026-11-18); both stay the caller's. sel null: the search works it out itself.
 struct Projection { const void* sel = nullptr; const void* meta = nullptr; };
 
+// `stop`: when the search ends early (the controller's request_stop, after the simulation under way, at least one),
+// with its best move so far; none: every simulation.
 // OwnModelSearch.choose(state, side, num_simulations=sims) with the seat seed and search index (the own-value seed)
 // and the search stream Random(search_seed); turn_owner 0 none, 1 FP, 2 SH. With `given` (the projection of this
 // state's menu for `side`): the forced check on it; a forced pick's menu is then `given.sel` itself (borrowed).
 Pick search(Box& box, const void* state, int side, int64_t sims, uint64_t seat_seed, uint32_t index, uint64_t search_seed,
-            int turn_owner = 0, Projection given = {});
+            int turn_owner = 0, Projection given = {}, std::optional<std::chrono::steady_clock::time_point> stop = std::nullopt);
 // the pick's menu freed unless borrowed
 void release(Pick& pk);
 

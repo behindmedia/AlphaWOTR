@@ -14,7 +14,7 @@ export async function createBot(moduleFactory, files, options = {}) {
     M.FS.writeFile('/aw/' + name, files[name]);
   }
   const str = (s) => { const n = M.lengthBytesUTF8(s) + 1; const p = M._malloc(n); M.stringToUTF8(s, p, n); return p; };
-  const cfg = str(JSON.stringify({dir: '/aw', sims: options.sims ?? 300, max_seconds: options.maxSeconds ?? null}));
+  const cfg = str(JSON.stringify({dir: '/aw', sims: options.sims ?? 300, max_seconds: options.maxSeconds ?? null, search_seconds: options.searchSeconds ?? null}));
   const handle = M._aw_create(cfg);
   M._free(cfg);
   if (!handle) throw new Error('AlphaWOTR: ' + M.UTF8ToString(M._aw_last_error()));

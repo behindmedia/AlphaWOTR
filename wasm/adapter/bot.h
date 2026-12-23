@@ -35,6 +35,11 @@ public:
     // LeagueSearcher: the simulations of a full decision (--sims), max_seconds, the measured rates per kind
     int64_t sims = 300;
     std::optional<double> max_seconds;
+    // the time a decision's searches may take before they end with the best move so far (<= 0: none), counted from the
+    // decide and at most the clock's share (decision_ms): the count of simulations above is only an estimate, and in a
+    // few positions one takes 100 times the usual (wotr #2318: 205 s for 300)
+    double search_seconds = 0;
+    std::optional<std::chrono::steady_clock::time_point> search_stop;
     std::map<std::string, double> rates;
     std::map<std::string, std::vector<double>> recent;
     // the next search's arguments, given its simulations (the harness: the recorded ones; else the bot's own)
