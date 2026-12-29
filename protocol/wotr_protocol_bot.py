@@ -3379,6 +3379,17 @@ def m_card_choice(bot, st, dec, a):
             plan = RageSplitPlan(ch['rage_split'])
             o = plan.answer(dec)
             return Match(o, plan, chain=True) if o is not None else None
+        if ch.get('action') == 'nazgul_moves':
+            # The Black Captain Commands' move half (card_options: 'recruit'
+            # or 'nazgul_moves'): the referee's answer "move" to "Recruit two
+            # Nazgul or move the Nazgul?" (never the Witch-king's Army's
+            # "move or attack" that follows); the flights go on as the
+            # engine's __nazgul_moves__ chain (wotr #2543)
+            cand = opts(dec, 'card_choice')
+            if any(str(o.get('answer', '')).lower() == 'attack' for o in cand):
+                return None
+            return _m([o for o in cand
+                       if str(o.get('answer', '')).lower() == 'move'], chain=True)
         toks = set()
         choice_tokens(bot, ch, toks)
         best = score_options(dec, toks, not ch)

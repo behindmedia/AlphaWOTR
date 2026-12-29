@@ -357,6 +357,17 @@ Adapter::Matched Adapter::map_action(const std::string& kind, Obj* st, const Val
                 r.make_plan = [plan]() { return std::shared_ptr<Plan>(plan); };
                 return r;
             }
+            if (pstr_of(ch, "action") == "nazgul_moves") {
+                // The Black Captain Commands' move half: the referee's answer "move" to "Recruit two Nazgul or
+                // move the Nazgul?" (never the Witch-king's Army's "move or attack"); wotr #2543
+                std::vector<const Value*> c;
+                for (auto* o : opts(dec, "card_choice")) {
+                    const std::string ans = lower(pstr_of(*o, "answer"));
+                    if (ans == "attack") return r;
+                    if (ans == "move") c.push_back(o);
+                }
+                return mm(c, false, true);
+            }
             std::set<std::pair<std::string, std::string>> toks;
             choice_tokens(ch, toks);
             const int64_t best = score_options(dec, toks, !ch.truthy());
